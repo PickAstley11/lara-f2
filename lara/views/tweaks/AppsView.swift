@@ -87,21 +87,32 @@ struct AppsView: View {
 
                     let testkey = "com.apple.installd.validatedByFreeProfile"
 
-                    let ownRc = mgr.apfsown(path: bundlepath, uid: 501, gid: 501)
-                    let modRc = bundlepath.withCString { apfs_mod($0, UInt16(S_IFDIR | 0o755)) }
-                    if !ownRc || modRc != 0 {
-                        mgr.logmsg("(sbx) apfs_own/apfs_mod on \(bundlepath): own=\(ownRc ? 0 : -1) mod=\(modRc)")
+                    let success = mgr.apfsown(path: bundlepath, uid: 501, gid: 501)
+                    if !success {
+                        mgr.logmsg("(sbx) failed to set ownership on: \(bundlepath)")
                     } else {
-                        mgr.logmsg("(sbx) set ownership+mode on: \(bundlepath)")
+                        mgr.logmsg("(sbx) set ownership on: \(bundlepath)")
                     }
 
                     errno = 0
-                    let rc = removexattr(bundlepath, testkey, 0)
+                    var rc = removexattr(bundlepath, testkey, 0)
+                    var removalErrno = errno
+
+                    if rc != 0 && removalErrno == EPERM {
+                        mgr.logmsg("(sbx) removal denied; retrying with bundle-scoped read-write extension: \(bundlepath)")
+                        rc = bundlepath.withCString { path in
+                            testkey.withCString { key in
+                                sbx_removexattr_with_path_extension(path, key)
+                            }
+                        }
+                        removalErrno = errno
+                    }
+
                     if rc == 0 {
                         mgr.logmsg("(sbx) removed xattr on: \(bundlepath)")
                         processed += 1
                     } else {
-                        let code = errno
+                        let code = removalErrno
 
                         if code == ENOATTR {
                             mgr.logmsg("(sbx) xattr already missing: \(bundlepath)")

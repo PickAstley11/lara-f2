@@ -10,7 +10,7 @@ echo
 xcodebuild \
   -project lara.xcodeproj \
   -scheme lara \
-  -configuration Debug \
+  -configuration Release \
   -sdk iphoneos \
   -arch arm64e \
   CODE_SIGNING_ALLOWED=NO \
@@ -18,7 +18,10 @@ xcodebuild \
   CODE_SIGN_IDENTITY="" \
   CODE_SIGN_ENTITLEMENTS="Config/lara.entitlements" \
   archive \
-  -archivePath "$PWD/build/lara.xcarchive" 2>&1 | xcpretty
+  -archivePath "$PWD/build/lara.xcarchive" > "$PWD/build/xcodebuild.log" 2>&1 || {
+    cat "$PWD/build/xcodebuild.log"
+    exit 1
+  }
 
 APP_PATH="$PWD/build/lara.xcarchive/Products/Applications/lara.app"
 if [ ! -d "$APP_PATH" ]; then
